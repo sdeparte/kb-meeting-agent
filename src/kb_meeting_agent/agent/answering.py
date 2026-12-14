@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import create_model
@@ -13,9 +14,29 @@ from kb_meeting_agent.models import Chunk
 from kb_meeting_agent.ports import KnowledgeBase
 
 MAX_QUERIES = 3
-MAX_CHUNKS = 10
 SECTION_MAX_CHARS = 6000
-EXCERPTS_MAX_CHARS = 30000  # about 10k tokens: fits a 16k context (Ollama on the Mac mini)
+
+
+@dataclass(frozen=True)
+class SearchWidth:
+    """How much of the KB one answer reads: search results per query, excerpts kept, and the
+    characters of excerpts, past which the strong model's context would silently drop the
+    prompt's start. The default fits a 16k context (about 10k tokens of excerpts)."""
+
+    per_query: int = 5
+    max_chunks: int = 10
+    max_chars: int = 30000
+
+    @classmethod
+    def for_context(cls, tokens: int | None) -> SearchWidth:
+        """The widths measured (docs/benchmarks.md): from a 32k context, twice as wide, which
+        found the answer more often (+3 points on 87 questions, about 15 s more per answer)."""
+        if tokens is None or tokens < 32768:
+            return cls()
+        return cls(per_query=10, max_chunks=20, max_chars=60000)
+
+
+DEFAULT_WIDTH = SearchWidth()
 
 
 class Queries(Schema):
@@ -68,6 +89,7 @@ async def answer_question(
     question: str,
     context: str,
     language: str,
+    width: SearchWidth = DEFAULT_WIDTH,
 ) -> str:
     free_tags = kb.free_tags
     hints = "\n".join(
@@ -89,12 +111,12 @@ async def answer_question(
     chunks: list[Chunk] = []
     seen: set[tuple[str, str]] = set()
     for query in (planned.queries or [question])[:MAX_QUERIES]:
-        for chunk in await kb.search(query, k=5, prefer_tags=prefer, only_tags=only):
+        for chunk in await kb.search(query, k=width.per_query, prefer_tags=prefer, only_tags=only):
             key = (chunk.anchor, chunk.text)
             if key not in seen:
                 seen.add(key)
                 chunks.append(chunk)
-    chunks = _with_sections(kb, chunks[:MAX_CHUNKS])
+    chunks = _with_sections(kb, chunks[: width.max_chunks], width.max_chars)
     if not chunks:
         return t(language, "not_covered")
     answer = await complete(
@@ -132,11 +154,11 @@ def _cite(kb: KnowledgeBase, chunk: Chunk) -> str:
     return f"`{label}` [{chunk.anchor}]({link})" if link else f"`{label}` `{chunk.anchor}`"
 
 
-def _with_sections(kb: KnowledgeBase, chunks: list[Chunk]) -> list[Chunk]:
+def _with_sections(kb: KnowledgeBase, chunks: list[Chunk], max_chars: int) -> list[Chunk]:
     """Each chunk with the other chunks of its section, when the section was split: a table
     cut in parts is then read whole, where a question listing its rows would see only some.
-    The search results are always kept; sections are added while the excerpts fit in
-    EXCERPTS_MAX_CHARS, past which a local model's context would silently drop the prompt's start.
+    The search results are always kept; sections are added while the excerpts fit in max_chars
+    (SearchWidth).
     Sections the KB lists in `unexpanded_sections` (say, galleries of rendered screens) are not
     added: their image links weigh in the prompt without telling the model anything."""
     unexpanded = [re.compile(pattern) for pattern in kb.conventions.unexpanded_sections]
@@ -150,7 +172,7 @@ def _with_sections(kb: KnowledgeBase, chunks: list[Chunk]) -> list[Chunk]:
             pieces = [chunk]
         new = [piece for piece in pieces if (piece.anchor, piece.text) not in seen]
         later = sum(len(c.text) for c in chunks[i + 1 :])
-        if len(new) > 1 and total + sum(len(p.text) for p in new) + later > EXCERPTS_MAX_CHARS:
+        if len(new) > 1 and total + sum(len(p.text) for p in new) + later > max_chars:
             new = [piece for piece in new if piece == chunk]
         for piece in new:
             seen.add((piece.anchor, piece.text))

@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Protocol
 
+from kb_meeting_agent.agent.answering import SearchWidth
 from kb_meeting_agent.agent.decisions import append_table_row, existing_numbers
 from kb_meeting_agent.agent.meeting import AgentSettings, MeetingAgent
 from kb_meeting_agent.agent.messages import t
@@ -921,6 +922,7 @@ class MeetingSession:
                 contradiction_min_confidence=defaults.contradiction_min_confidence,
                 context_min_interval_s=defaults.context_min_interval_minutes * 60,
                 stale_page_days=defaults.stale_page_days,
+                search=SearchWidth.for_context(self.deps.config.llm.strong.context_tokens),
                 meeting_date=meeting_date,
             ),
         )

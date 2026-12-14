@@ -1,9 +1,10 @@
+from dataclasses import replace
+
 import pytest
 from conftest import commit_file
 from pydantic import ValidationError
 
-from kb_meeting_agent.agent import answering
-from kb_meeting_agent.agent.answering import answer_question, queries_model
+from kb_meeting_agent.agent.answering import SearchWidth, answer_question, queries_model
 from kb_meeting_agent.agent.messages import t
 from kb_meeting_agent.llm.fake import FakeProvider
 
@@ -47,7 +48,7 @@ ROADMAP = "# Roadmap\n\n## Mini-games\n\n| Type | Name | Status |\n|---|---|---|
 )
 
 
-async def excerpts_for_the_first_part_of_a_split_table(kb, kb_origin, monkeypatch):
+async def excerpts_for_the_first_part_of_a_split_table(kb, kb_origin, monkeypatch, **width):
     commit_file(kb_origin, "roadmap.md", ROADMAP)
     await kb.sync()
     [first] = [c for c in await kb.search("GAME-01", k=20) if "GAME-01" in c.text]
@@ -60,7 +61,15 @@ async def excerpts_for_the_first_part_of_a_split_table(kb, kb_origin, monkeypatc
     monkeypatch.setattr(kb, "search", search)
     fast = FakeProvider({"Queries": [{"queries": ["GAME-01"], "code": False, "tags": []}]})
     strong = FakeProvider({"Answer": [{"covered": False, "answer": "", "sources": []}]})
-    await answer_question(fast, strong, kb, question="Which mini-games?", context="", language="en")
+    await answer_question(
+        fast,
+        strong,
+        kb,
+        question="Which mini-games?",
+        context="",
+        language="en",
+        width=SearchWidth(**width),
+    )
     return strong.calls[0][2]
 
 
@@ -71,8 +80,9 @@ async def test_a_split_table_is_read_whole(kb, kb_origin, monkeypatch):
 
 
 async def test_a_section_is_not_added_past_the_excerpts_budget(kb, kb_origin, monkeypatch):
-    monkeypatch.setattr(answering, "EXCERPTS_MAX_CHARS", 1000)
-    excerpts = await excerpts_for_the_first_part_of_a_split_table(kb, kb_origin, monkeypatch)
+    excerpts = await excerpts_for_the_first_part_of_a_split_table(
+        kb, kb_origin, monkeypatch, max_chars=1000
+    )
     assert "GAME-01" in excerpts and "GAME-40" not in excerpts
 
 
@@ -131,3 +141,31 @@ async def test_a_source_without_its_lines_or_section_is_still_cited(sources):
     assert text.count(f"[{code.anchor}]") == 1
     assert "`reference/configuration.md#Neutralization`" in text
     assert "x.php" not in text
+
+
+def test_a_larger_context_searches_wider():
+    assert SearchWidth.for_context(None) == SearchWidth()
+    assert SearchWidth.for_context(16384) == SearchWidth()
+    wide = SearchWidth.for_context(32768)
+    assert (wide.per_query, wide.max_chunks, wide.max_chars) == (10, 20, 60000)
+    assert SearchWidth.for_context(131072) == wide  # wider was not measured
+
+
+async def test_the_width_sets_the_results_asked_and_kept(kb, monkeypatch):
+    asked = []
+    hits = await kb.search("cooldown", k=1)
+
+    async def search(query, k=5, **_):
+        asked.append(k)
+        return [replace(hits[0], text=f"{query} {i}") for i in range(k)]
+
+    monkeypatch.setattr(kb, "search", search)
+    for width, kept in ((SearchWidth(), 10), (SearchWidth.for_context(32768), 20)):
+        asked.clear()
+        fast = FakeProvider({"Queries": [{"queries": ["a", "b", "c"], "code": False, "tags": []}]})
+        strong = FakeProvider({"Answer": [{"covered": False, "answer": "", "sources": []}]})
+        await answer_question(
+            fast, strong, kb, question="Q?", context="", language="en", width=width
+        )
+        assert asked == [width.per_query] * 3
+        assert strong.calls[0][2].count("<excerpt") == kept

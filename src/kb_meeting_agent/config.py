@@ -48,6 +48,9 @@ class ModelRole(_Strict):
     refusal_fallback: bool = False
     # openai-compatible: extra request fields passed as is, e.g. {reasoning_effort: none}
     request_options: dict[str, Any] = Field(default_factory=dict)
+    # The model's context per request, in tokens. The strong model's sets how much of the KB an
+    # answer reads: from 32768, twice as many excerpts (agent/answering.py SearchWidth)
+    context_tokens: int | None = Field(None, ge=1024)
 
 
 class LLMConfig(_Strict):
