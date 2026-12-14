@@ -24,6 +24,60 @@ How well the agent answers questions about a project, measured on a real one, to
 
 The expected answers follow the knowledge base: they are checked again before each campaign, so scores from two campaigns are comparable only when the knowledge base did not change in between.
 
+## 2026-12 — A larger model on another machine, and two more projects
+
+A 35B mixture-of-experts model (3B active parameters, Q4_K_M), served by llama.cpp on a desktop PC on the local network (`provider: openai-compatible`, 32k context per request), against qwen3.5:9b on the Mac mini; both roles on the same model, `reasoning_effort: "none"`, `temperature: 0`, embeddings `bge-m3` on the Mac. Two more projects, with questions written and checked the same way:
+
+| Project | Repositories | Questions |
+|---|---|---|
+| A (the game above) | KB, Flutter app, Symfony server | 29 × 3 = 87 |
+| B, a collection manager | KB, a legacy Android app (Java, tagged `Legacy`), its Flutter rewrite, a Symfony server | 16 × 3 = 48 |
+| C, a workout tracker | KB, a legacy Android app (Java, tagged `Legacy`), its Flutter rewrite | 13 × 3 = 39 |
+
+| Project | `strong` and `fast` | Score | % | Mean time | Median | 90th percentile | Answer in the excerpts |
+|---|---|---|---|---|---|---|---|
+| A | qwen3.5:9b (Mac mini) | 75.61/87 | 87 % | 58.1 s\* | 55.9 s | 77.9 s | 81.0/84 |
+| A | 35B MoE (PC) | **79.01/87** | **91 %** | **35.3 s** | 32.2 s | 50.5 s | 77.8/84 |
+| A | 35B MoE, wider search | **81.88/87** | **94 %** | 49.5 s | 47.4 s | 67.3 s | 81.0/84 |
+| B | qwen3.5:9b (Mac mini) | 41.67/48 | 87 % | 44.6 s | 43.2 s | 56.0 s | 44.0/45 |
+| B | 35B MoE (PC) | **45.00/48** | **94 %** | **29.6 s** | 29.4 s | 37.0 s | 45.0/45 |
+| C | qwen3.5:9b (Mac mini) | 33.80/39 | 87 % | 35.4 s | 35.9 s | 47.4 s | 34.0/36 |
+| C | 35B MoE (PC) | **38.00/39** | **97 %** | **28.1 s** | 26.5 s | 36.6 s | 36.0/36 |
+
+\* The Mac mini was also indexing projects B and C during this pass; qwen3.5:9b took 41.2 s on the same questions in the previous campaign.
+
+| Project A, category | qwen3.5:9b | 35B MoE | 35B MoE, wider search |
+|---|---|---|---|
+| Lists | 13.6/15 | 14.0/15 | 14.9/15 |
+| Reference values | 20.0/24 | 21.0/24 | 22.0/24 |
+| Decisions and statuses | 14.0/15 | 14.0/15 | 13.0/15 |
+| Vocabulary and organisation | 8.0/9 | 9.0/9 | 9.0/9 |
+| Mockups | 8.0/9 | 9.0/9 | 9.0/9 |
+| Code | 9.0/12 | 9.0/12 | 11.0/12 |
+| Out of the KB | 3.0/3 | 3.0/3 | 3.0/3 |
+
+| Projects B and C, category | B, qwen3.5:9b | B, 35B MoE | C, qwen3.5:9b | C, 35B MoE |
+|---|---|---|---|---|
+| Reference values | 14.0/18 | 15.0/18 | 11.0/12 | 12.0/12 |
+| Lists | 2.7/3 | 3.0/3 | 5.8/6 | 6.0/6 |
+| Decisions and statuses | 13.0/15 | 15.0/15 | 10.0/12 | 12.0/12 |
+| Code | 9.0/9 | 9.0/9 | 4.0/6 | 6.0/6 |
+| Out of the KB | 3.0/3 | 3.0/3 | 3.0/3 | 2.0/3 |
+
+```mermaid
+xychart-beta
+  title "Score, % of the questions"
+  x-axis ["A, qwen3.5:9b", "A, 35B MoE", "A, 35B wider", "B, qwen3.5:9b", "B, 35B MoE", "C, qwen3.5:9b", "C, 35B MoE"]
+  y-axis "%" 0 --> 100
+  bar [87, 91, 94, 87, 94, 87, 97]
+```
+
+- **The larger model answers better on all three projects, and faster** (about 15 % faster than qwen3.5:9b on an idle Mac mini). It finds the answer in the excerpts less often on project A (77.8 against 81.0): its search queries are narrower, and it makes up for it by using the excerpts better.
+- **A wider search** (10 results per query instead of 5, 20 excerpts instead of 10, about 60,000 characters instead of 30,000) brings the answer into the excerpts as often as qwen3.5:9b does, and gains 3 points; it costs about 15 s per answer. It needs the larger context: on the Mac mini's 16k context the prompt would overflow.
+- **Context size was not the limit before**: with the usual search, one question in 87 reached the 30,000-character cap, and none of the questions whose answer was missing from the excerpts did. A larger context helps only by searching wider.
+- **Both models miss values that the KB names but does not give.** On project B, a feature page names a constant (`scanConfirmReads`) without its value; the value sits in a 6,200-character section of constants on four unrelated topics, which search never brought up. Rule 4 of [kb-guidelines.md](kb-guidelines.md) now asks for the page of values to be split into one section per topic, named with the words of the feature.
+- **Thinking**: the server's chat template turns thinking off by default; `reasoning_effort` alone is then refused (HTTP 500, conflicting settings). It works with `chat_template_kwargs: { enable_thinking: true }` beside it, through `request_options`.
+
 ## 2026-11 — Models
 
 Knowledge base of 2026-11-23. The roles are measured separately: `strong` (writes the answer) with `fast` fixed to `qwen3:8b`, then `fast` (rewrites the question into search queries) with the best `strong`.
