@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from typing import Any, Literal
 
-from kb_meeting_agent.agent.answering import answer_question
+from kb_meeting_agent.agent.answering import SearchWidth, answer_question
 from kb_meeting_agent.agent.decisions import (
     Change,
     DecisionDraft,
@@ -72,6 +72,7 @@ class AgentSettings:
     window_s: float = 150
     summary_interval_s: float = 300
     meeting_date: date = field(default_factory=date.today)
+    search: SearchWidth = field(default_factory=SearchWidth)
 
     @property
     def agent_names(self) -> list[str]:
@@ -341,6 +342,7 @@ class MeetingAgent:
                     question=question,
                     context=context,
                     language=self._lang,
+                    width=self.settings.search,
                 )
                 self._record_answer(segment.speaker_name, question, text)
                 await self._say(text)
@@ -390,6 +392,7 @@ class MeetingAgent:
                 question=question,
                 context=context,
                 language=self._lang,
+                width=self.settings.search,
             )
         except LLMError as exc:
             log.warning("answering failed: %s", exc)
