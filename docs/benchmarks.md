@@ -39,44 +39,48 @@ A 35B mixture-of-experts model (3B active parameters, Q4_K_M), served by llama.c
 | A | qwen3.5:9b (Mac mini) | 75.61/87 | 87 % | 58.1 s\* | 55.9 s | 77.9 s | 81.0/84 |
 | A | 35B MoE (PC) | **79.01/87** | **91 %** | **35.3 s** | 32.2 s | 50.5 s | 77.8/84 |
 | A | 35B MoE, wider search | **81.88/87** | **94 %** | 49.5 s | 47.4 s | 67.3 s | 81.0/84 |
+| A | 35B MoE, wider search, `strong` thinking | **85.76/87** | **99 %** | 60.4 s | 57.6 s | 83.0 s | 81.0/84 |
 | B | qwen3.5:9b (Mac mini) | 41.67/48 | 87 % | 44.6 s | 43.2 s | 56.0 s | 44.0/45 |
 | B | 35B MoE (PC) | **45.00/48** | **94 %** | **29.6 s** | 29.4 s | 37.0 s | 45.0/45 |
+| B | 35B MoE, wider search, `strong` thinking | **46.00/48** | **96 %** | 62.7 s | 62.2 s | 76.2 s | 45.0/45 |
 | C | qwen3.5:9b (Mac mini) | 33.80/39 | 87 % | 35.4 s | 35.9 s | 47.4 s | 34.0/36 |
 | C | 35B MoE (PC) | **38.00/39** | **97 %** | **28.1 s** | 26.5 s | 36.6 s | 36.0/36 |
+| C | 35B MoE, wider search, `strong` thinking | **39.00/39** | **100 %** | 57.4 s | 55.2 s | 77.0 s | 36.0/36 |
 
 \* The Mac mini was also indexing projects B and C during this pass; qwen3.5:9b took 41.2 s on the same questions in the previous campaign.
 
-| Project A, category | qwen3.5:9b | 35B MoE | 35B MoE, wider search |
-|---|---|---|---|
-| Lists | 13.6/15 | 14.0/15 | 14.9/15 |
-| Reference values | 20.0/24 | 21.0/24 | 22.0/24 |
-| Decisions and statuses | 14.0/15 | 14.0/15 | 13.0/15 |
-| Vocabulary and organisation | 8.0/9 | 9.0/9 | 9.0/9 |
-| Mockups | 8.0/9 | 9.0/9 | 9.0/9 |
-| Code | 9.0/12 | 9.0/12 | 11.0/12 |
-| Out of the KB | 3.0/3 | 3.0/3 | 3.0/3 |
-
-| Projects B and C, category | B, qwen3.5:9b | B, 35B MoE | C, qwen3.5:9b | C, 35B MoE |
+| Project A, category | qwen3.5:9b | 35B MoE | 35B MoE, wider search | Wider, thinking |
 |---|---|---|---|---|
-| Reference values | 14.0/18 | 15.0/18 | 11.0/12 | 12.0/12 |
-| Lists | 2.7/3 | 3.0/3 | 5.8/6 | 6.0/6 |
-| Decisions and statuses | 13.0/15 | 15.0/15 | 10.0/12 | 12.0/12 |
-| Code | 9.0/9 | 9.0/9 | 4.0/6 | 6.0/6 |
-| Out of the KB | 3.0/3 | 3.0/3 | 3.0/3 | 2.0/3 |
+| Lists | 13.6/15 | 14.0/15 | 14.9/15 | 14.8/15 |
+| Reference values | 20.0/24 | 21.0/24 | 22.0/24 | 24.0/24 |
+| Decisions and statuses | 14.0/15 | 14.0/15 | 13.0/15 | 15.0/15 |
+| Vocabulary and organisation | 8.0/9 | 9.0/9 | 9.0/9 | 9.0/9 |
+| Mockups | 8.0/9 | 9.0/9 | 9.0/9 | 9.0/9 |
+| Code | 9.0/12 | 9.0/12 | 11.0/12 | 11.0/12 |
+| Out of the KB | 3.0/3 | 3.0/3 | 3.0/3 | 3.0/3 |
+
+| Projects B and C, category | B, qwen3.5:9b | B, 35B MoE | B, wider, thinking | C, qwen3.5:9b | C, 35B MoE | C, wider, thinking |
+|---|---|---|---|---|---|---|
+| Reference values | 14.0/18 | 15.0/18 | 17.0/18 | 11.0/12 | 12.0/12 | 12.0/12 |
+| Lists | 2.7/3 | 3.0/3 | 3.0/3 | 5.8/6 | 6.0/6 | 6.0/6 |
+| Decisions and statuses | 13.0/15 | 15.0/15 | 14.0/15 | 10.0/12 | 12.0/12 | 12.0/12 |
+| Code | 9.0/9 | 9.0/9 | 9.0/9 | 4.0/6 | 6.0/6 | 6.0/6 |
+| Out of the KB | 3.0/3 | 3.0/3 | 3.0/3 | 3.0/3 | 2.0/3 | 3.0/3 |
 
 ```mermaid
 xychart-beta
   title "Score, % of the questions"
-  x-axis ["A, qwen3.5:9b", "A, 35B MoE", "A, 35B wider", "B, qwen3.5:9b", "B, 35B MoE", "C, qwen3.5:9b", "C, 35B MoE"]
+  x-axis ["A, qwen3.5:9b", "A, 35B MoE", "A, 35B wider", "A, 35B thinking", "B, qwen3.5:9b", "B, 35B MoE", "B, 35B thinking", "C, qwen3.5:9b", "C, 35B MoE", "C, 35B thinking"]
   y-axis "%" 0 --> 100
-  bar [87, 91, 94, 87, 94, 87, 97]
+  bar [87, 91, 94, 99, 87, 94, 96, 87, 97, 100]
 ```
 
 - **The larger model answers better on all three projects, and faster** (about 15 % faster than qwen3.5:9b on an idle Mac mini). It finds the answer in the excerpts less often on project A (77.8 against 81.0): its search queries are narrower, and it makes up for it by using the excerpts better.
 - **A wider search** (10 results per query instead of 5, 20 excerpts instead of 10, about 60,000 characters instead of 30,000) brings the answer into the excerpts as often as qwen3.5:9b does, and gains 3 points; it costs about 15 s per answer. It needs the larger context: on the Mac mini's 16k context the prompt would overflow.
 - **Context size was not the limit before**: with the usual search, one question in 87 reached the 30,000-character cap, and none of the questions whose answer was missing from the excerpts did. A larger context helps only by searching wider.
 - **Both models miss values that the KB names but does not give.** On project B, a feature page names a constant (`scanConfirmReads`) without its value; the value sits in a 6,200-character section of constants on four unrelated topics, which search never brought up. Rule 4 of [kb-guidelines.md](kb-guidelines.md) now asks for the page of values to be split into one section per topic, named with the words of the feature.
-- **Thinking**: the server's chat template turns thinking off by default; `reasoning_effort` alone is then refused (HTTP 500, conflicting settings). It works with `chat_template_kwargs: { enable_thinking: true }` beside it, through `request_options`.
+- **Thinking on the `strong` model** (`reasoning_effort: "high"`, `temperature: 0.6`, `top_p: 0.95`, `max_tokens: 16384`; `fast` still without thinking), with the wider search, gains 4 more points on project A (every reference value and every decision right), 1 on project B and 1 on project C, where it now declines the question outside the KB. It costs about 10 s per answer over the wider search alone on A, and doubles the time on B and C (about 60 s per answer instead of 30). Kept for the `strong` model: an answer in a meeting is worth waiting a minute for, and search queries and detection stay on the `fast` model. On B the wider search was not measured alone, so its share of the point is not known. Project B's two misses left are values the KB names without giving them, as above.
+- **How to turn thinking on**: the server's chat template turns thinking off by default; `reasoning_effort` alone is then refused (HTTP 500, conflicting settings). It works with `chat_template_kwargs: { enable_thinking: true }` beside it, through `request_options`.
 
 ## 2026-11 — Models
 
