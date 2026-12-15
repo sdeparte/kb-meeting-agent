@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Protocol
 
+from kb_meeting_agent.agent.answering import SearchWidth
 from kb_meeting_agent.agent.decisions import append_table_row, existing_numbers
 from kb_meeting_agent.agent.meeting import AgentSettings, MeetingAgent
 from kb_meeting_agent.agent.messages import t
@@ -487,12 +488,18 @@ class MeetingSession:
         )
 
     async def _post_notice(self, m: ActiveMeeting, kb_config: RepoConfig) -> None:
+        audio = (
+            t(m.lang, "audio_kept", days=self.deps.config.defaults.transcript_retention_days)
+            if self._transcription.keep_audio
+            else t(m.lang, "audio_deleted")
+        )
         notice = t(
             m.lang,
             "recording_notice",
             repo=kb_config.repo,
             name=self.deps.config.agent.name,
             project=m.project,
+            audio=audio,
         )
         await m.sink.send(OutMessage(notice))
 
@@ -915,6 +922,7 @@ class MeetingSession:
                 contradiction_min_confidence=defaults.contradiction_min_confidence,
                 context_min_interval_s=defaults.context_min_interval_minutes * 60,
                 stale_page_days=defaults.stale_page_days,
+                search=SearchWidth.for_context(self.deps.config.llm.strong.context_tokens),
                 meeting_date=meeting_date,
             ),
         )
@@ -1014,7 +1022,7 @@ class MeetingSession:
             except Exception:
                 log.exception("saving the meeting state failed")
             self.meeting = None
-        if isinstance(pr, PrRef):
+        if isinstance(pr, PrRef) and not self._transcription.keep_audio:
             shutil.rmtree(m.dir / "audio", ignore_errors=True)
         return pr
 

@@ -6,6 +6,7 @@ import logging
 import sys
 from pathlib import Path
 
+from kb_meeting_agent.agent.answering import SearchWidth
 from kb_meeting_agent.agent.meeting import AgentSettings, MeetingAgent
 from kb_meeting_agent.agent.transcript import Transcript, load_segments
 from kb_meeting_agent.config import load_config
@@ -146,6 +147,7 @@ async def _replay(args: argparse.Namespace) -> int:
             contradiction_min_confidence=config.defaults.contradiction_min_confidence,
             context_min_interval_s=config.defaults.context_min_interval_minutes * 60,
             stale_page_days=config.defaults.stale_page_days,
+            search=SearchWidth.for_context(config.llm.strong.context_tokens),
         ),
     )
 

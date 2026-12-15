@@ -48,6 +48,9 @@ class ModelRole(_Strict):
     refusal_fallback: bool = False
     # openai-compatible: extra request fields passed as is, e.g. {reasoning_effort: none}
     request_options: dict[str, Any] = Field(default_factory=dict)
+    # The model's context per request, in tokens. The strong model's sets how much of the KB an
+    # answer reads: from 32768, twice as many excerpts (agent/answering.py SearchWidth)
+    context_tokens: int | None = Field(None, ge=1024)
 
 
 class LLMConfig(_Strict):
@@ -199,6 +202,9 @@ class TranscriptionConfig(_Strict):
     # hinted before the glossary to the engines that take a prompt
     vocabulary: list[str] = Field(default_factory=list)
     vocabulary_max_chars: int = Field(600, ge=0)
+    # keep the audio until the meeting folder expires, to measure the transcription against a
+    # reference; the recording notice says so
+    keep_audio: bool = False
 
 
 # An empty name would match between any punctuation and a space: every segment would address it.

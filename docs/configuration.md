@@ -55,6 +55,7 @@ defaults:
 | `effort` | `anthropic` only: `low`, `medium`, `high`, `xhigh` or `max` |
 | `request_options` | `openai-compatible` only: extra fields added to every request, as is. With Ollama, `{ reasoning_effort: "none" }` switches off the reasoning of models such as Qwen3, which otherwise thinks before every answer (about 20 s instead of under 1 s on a 16 GB Mac mini). Set `temperature: 0`: servers otherwise sample (0.8 with Ollama), and the same question gets different answers (on qwen3:8b, "every mini-game in production" gave 11, then 3, then 2). Keep reasoning off with it on Qwen3, whose authors advise against temperature 0 while it reasons. OpenAI's reasoning models (o series, GPT-5) refuse temperature 0: leave it out there. Set `max_tokens` (e.g. `8192`) so that a model repeating itself fails instead of running on: Ollama's context shift never stops it; on vLLM, keep the prompt plus `max_tokens` within the model's context, or it rejects the request |
 | `refusal_fallback` | `anthropic` only: when the model declines a request, let the API retry it on a fallback model (default `false`) |
+| `context_tokens` | the model's context per request, in tokens (default: unset). The `strong` model's sets how much of the KB an answer reads: unset or under 32768, 5 search results per query, 10 excerpts, about 30,000 characters (fits a 16k context); from 32768, 10, 20 and about 60,000 characters, which found the answer more often in the [benchmarks](benchmarks.md) and takes about 15 s more per answer. Set it only to the context the server really gives each request: a larger value lets the prompt overflow, and the server then drops its start without saying so. With llama.cpp, thinking needs `chat_template_kwargs: { enable_thinking: true }` in `request_options` beside `reasoning_effort` when the server turns it off by default |
 
 `embedding` must be `openai-compatible` (or `fake`): Anthropic has no embeddings endpoint, and the configuration is rejected otherwise. Changing the embedding model rebuilds the index on the next run.
 
@@ -162,6 +163,7 @@ connector:
 | `min_voiced_seconds` | `0.2` | utterances with less audio above -40 dBFS are not transcribed: Whisper turns near-silence into "Merci." |
 | `min_avg_logprob` | `-1.0` | transcriptions the engine is less confident about are dropped (`null` disables; the openai-compatible engine does not report it) |
 | `vocabulary` | `[]` | terms hinted before the glossary to the engines that take a prompt (the three Whisper engines), e.g. `["la KB"]` so that "la KB" is not heard as "l'AKB". Give a term with the words around it when they sound alike: "la KB" and "l'AKB" are the same sounds, and `[KB]` alone still gave "l'AKB" |
+| `keep_audio` | `false` | `true` keeps each meeting's audio until its folder expires (`transcript_retention_days`), instead of deleting it once the minutes are published. It is for building a hand-corrected reference to measure transcription engines against (see [benchmarks.md](benchmarks.md#2026-11--transcription)). The recording notice then tells participants how long the audio is kept and why; `!optout` still deletes a participant's audio at once. Turn it on only with the participants' agreement |
 | `vocabulary_max_chars` | `600` | length of the vocabulary hint: the agent's `agent.name` (not its aliases), then `vocabulary`, then the terms of the KB glossary's tables (first cells, then `code` spans), leaving out status tags, commit hashes and, among the `code` spans, code identifiers |
 
 Engine keys (`live`, `final`). A key that only some engines read is refused on the others, so that a setting never silently does nothing:
@@ -177,6 +179,8 @@ Engine keys (`live`, `final`). A key that only some engines read is refused on t
 Without a `token` for the KB, `run` writes what it would publish under `<data_dir>/dry-run/`, and the channel shows these pull requests as `dry run: <branch>` (local paths are never posted).
 
 ## KB conventions (`.meeting-agent.yml`)
+
+How the agent reads the KB these conventions describe, and the writing rules that keep its answers right: [kb-guidelines.md](kb-guidelines.md).
 
 Every key is optional. Example for a French KB with numbered decision records and an index table:
 
